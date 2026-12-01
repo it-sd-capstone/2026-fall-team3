@@ -208,12 +208,24 @@
             <p>You are signed in.</p>
           </div>
 
-          <button id="logout-button"
-                  class="secondary"
-                  type="button">
-            Log Out
-          </button>
+          <div class="actions">
+            <button id="export-button"
+                    type="button">
+              Download CSV
+            </button>
+
+            <button id="logout-button"
+                    class="secondary"
+                    type="button">
+              Log Out
+            </button>
+          </div>
         </div>
+
+        <p id="export-message"
+           class="message"
+           role="status"
+           aria-live="polite"></p>
       </section>
 
       <!-- Add and edit media -->
@@ -381,6 +393,11 @@
     const recordCount =
       document.getElementById('record-count');
 
+    const exportButton =
+      document.getElementById('export-button');
+    const exportMessage =
+      document.getElementById('export-message');
+
     let editingId = null;
 
     function showMessage(element, text, error = false) {
@@ -398,6 +415,7 @@
         resetMediaForm();
         mediaList.replaceChildren();
         recordCount.textContent = '';
+        exportMessage.textContent = '';
       }
     }
 
@@ -577,6 +595,66 @@
       }
     }
 
+    // Download CSV using the authenticated session.
+    async function downloadCsv() {
+      exportButton.disabled = true;
+      showMessage(exportMessage, 'Preparing CSV download...');
+
+      try {
+        const response = await fetch(
+          '/api/admin/media/export.csv',
+          {
+            method: 'GET',
+            credentials: 'same-origin',
+            cache: 'no-store'
+          }
+        );
+
+        if (!response.ok) {
+          if (response.status === 401) {
+            showAdmin(false);
+            showMessage(
+              authMessage,
+              'Your administrator session expired. Log in again.',
+              true
+            );
+            return;
+          }
+
+          const data = await response.json().catch(() => ({}));
+
+          throw new Error(
+            data.error || 'Unable to download the CSV file.'
+          );
+        }
+
+        const blob = await response.blob();
+
+        const downloadUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+
+        link.href = downloadUrl;
+        link.download = 'shelfspace-media.csv';
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        setTimeout(() => {
+          URL.revokeObjectURL(downloadUrl);
+        }, 1000);
+
+        showMessage(
+          exportMessage,
+          'CSV download started successfully.'
+        );
+      } catch (error) {
+        showMessage(exportMessage, error.message, true);
+      } finally {
+        exportButton.disabled = false;
+      }
+    }
+
     async function checkSession() {
       try {
         const data = await request('/api/admin/status');
@@ -686,6 +764,8 @@
 
     document.getElementById('refresh-button')
       .addEventListener('click', loadMedia);
+
+    exportButton.addEventListener('click', downloadCsv);
 
     document.getElementById('logout-button')
       .addEventListener('click', async () => {
