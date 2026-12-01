@@ -14,6 +14,10 @@ const {
 } = require('./services/mediaManagementService');
 
 const {
+  exportMediaCsv
+} = require('./services/mediaExportService');
+
+const {
   isAuthConfigured,
   verifyPassword,
   makeLoginCookie,
@@ -226,6 +230,44 @@ app.get(
       authorized: true,
       message: 'Administrator access confirmed.'
     });
+  }
+);
+
+// Export the media collection as CSV.
+// Only authenticated administrators can use this route.
+app.get(
+  '/api/admin/media/export.csv',
+  requireAdmin,
+  async (_req, res) => {
+    try {
+      const csv = await exportMediaCsv();
+
+      res.setHeader(
+        'Content-Type',
+        'text/csv; charset=utf-8'
+      );
+
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename="shelfspace-media.csv"'
+      );
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+
+      // UTF-8 BOM helps spreadsheet applications
+      // recognize international characters.
+      res.status(200).send('\uFEFF' + csv);
+    } catch (error) {
+      console.error(
+        'Failed to export media:',
+        error.message
+      );
+
+      res.status(503).json({
+        error: 'Unable to export media records.'
+      });
+    }
   }
 );
 
