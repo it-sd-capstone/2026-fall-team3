@@ -7,7 +7,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/admin.test.js test/database.test.js test/media.test.js test/web.test.js",
+    "test": "node --test test/admin.test.js test/database.test.js test/export.test.js test/media.test.js test/web.test.js",
     "test:web": "node --test test/web.test.js",
     "test:db": "node --test test/database.test.js"
   },
@@ -20,4 +20,5 @@
     "dotenv": "^17.4.2"
   }
 }
+
 
