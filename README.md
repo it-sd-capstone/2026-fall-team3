@@ -1,7 +1,7 @@
 
 # ShelfSpace Media Library
 
-**Version 0.2.0**
+**Version 0.3.0**
 
 ShelfSpace is a shared media library website built for the
 CVTC IT Software Developer Capstone project.
