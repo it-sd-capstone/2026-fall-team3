@@ -106,10 +106,15 @@
       background: #ced9e8;
     }
 
+    /*
+      Instructor Issue #1:
+      Keep a normal card width even when
+      only one media result is displayed.
+    */
     .library-grid {
       display: grid;
       grid-template-columns: repeat(
-        auto-fit, minmax(260px, 1fr)
+        auto-fill, minmax(min(100%, 260px), 1fr)
       );
       gap: 20px;
     }
@@ -120,6 +125,8 @@
       border-radius: 12px;
       border: 1px solid #dce4ef;
       box-shadow: 0 3px 12px #0000000a;
+      min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .media-card h3 {
@@ -232,7 +239,9 @@
               <option value="In Progress">
                 In Progress
               </option>
-              <option value="Completed">Completed</option>
+              <option value="Completed">
+                Completed
+              </option>
               <option value="On Hold">On Hold</option>
             </select>
           </div>
@@ -256,7 +265,10 @@
         </div>
 
         <div class="actions">
-          <button type="submit">Search Library</button>
+          <button type="submit">
+            Search Library
+          </button>
+
           <button
             type="button"
             class="secondary"
@@ -271,7 +283,11 @@
     <section aria-label="Media library results">
       <h2>Media Collection</h2>
 
-      <p id="result-count" role="status" aria-live="polite">
+      <p
+        id="result-count"
+        role="status"
+        aria-live="polite"
+      >
         Loading media...
       </p>
 
@@ -280,19 +296,32 @@
   </main>
 
   <footer>
-    ShelfSpace v0.1.0 | Media Library Project
+    ShelfSpace v0.2.0 | Media Library Project
   </footer>
 
   <script>
-    const form = document.getElementById('filter-form');
-    const library = document.getElementById('library');
+    const form =
+      document.getElementById('filter-form');
+
+    const library =
+      document.getElementById('library');
+
     const resultCount =
       document.getElementById('result-count');
 
+    const searchInput =
+      document.getElementById('search');
+
+    // Track searches and their responses.
+    let searchTimer;
+    let latestLoad = 0;
+
     function addDetail(card, label, value) {
-      if (value === null ||
-          value === undefined ||
-          value === '') {
+      if (
+        value === null ||
+        value === undefined ||
+        value === ''
+      ) {
         return;
       }
 
@@ -327,7 +356,11 @@
       addDetail(card, 'Release Year', item.release_year);
       addDetail(card, 'Platform', item.platform);
 
-      if (item.rating !== null) {
+      if (
+        item.rating !== null &&
+        item.rating !== undefined &&
+        item.rating !== ''
+      ) {
         addDetail(card, 'Rating', item.rating + '/10');
       }
 
@@ -335,6 +368,7 @@
         const notes = document.createElement('p');
         notes.className = 'detail notes';
         notes.textContent = item.notes;
+
         card.appendChild(notes);
       }
 
@@ -349,6 +383,12 @@
     }
 
     async function loadMedia() {
+      // Cancel any pending delayed search.
+      clearTimeout(searchTimer);
+
+      // Assign a unique ID to this request.
+      const loadId = ++latestLoad;
+
       resultCount.textContent = 'Loading media...';
       library.replaceChildren();
 
@@ -358,7 +398,8 @@
 
       try {
         const response = await fetch(
-          '/api/media?' + params.toString()
+          '/api/media?' + params.toString(),
+          { cache: 'no-store' }
         );
 
         if (!response.ok) {
@@ -366,6 +407,11 @@
         }
 
         const media = await response.json();
+
+        // Ignore responses from older requests.
+        if (loadId !== latestLoad) {
+          return;
+        }
 
         if (!Array.isArray(media)) {
           throw new Error('Unexpected server response.');
@@ -389,6 +435,11 @@
         }
 
       } catch (error) {
+        // Do not display stale request errors.
+        if (loadId !== latestLoad) {
+          return;
+        }
+
         console.error('Failed to load media:', error);
 
         resultCount.textContent =
@@ -403,24 +454,51 @@
       }
     }
 
+    // Keep manual searching available.
     form.addEventListener('submit', event => {
       event.preventDefault();
       loadMedia();
     });
 
+    /*
+      Instructor Issue #2:
+      Update search results while typing.
+
+      Wait 250 milliseconds after the last
+      keystroke before sending the request.
+    */
+    searchInput.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+
+      // Invalidate earlier search results immediately.
+      ++latestLoad;
+
+      resultCount.textContent = 'Searching...';
+
+      searchTimer = setTimeout(() => {
+        loadMedia();
+      }, 250);
+    });
+
+    // Reset every filter.
     document.getElementById('reset-button')
       .addEventListener('click', () => {
         form.reset();
         loadMedia();
       });
 
+    // Other filters continue updating immediately.
     for (const id of [
-      'category', 'status', 'sort', 'order'
+      'category',
+      'status',
+      'sort',
+      'order'
     ]) {
       document.getElementById(id)
         .addEventListener('change', loadMedia);
     }
 
+    // Load the library when the page opens.
     loadMedia();
   </script>
 </body>
