@@ -1,0 +1,505 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ShelfSpace | User Libraries</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 Arial, sans-serif; color: #202b3d; background: #f2f5fa; }
+    header { padding: 26px 16px; text-align: center; background: #172c4b; color: #fff; }
+    header h1 { margin: 0; }
+    header p { margin: 6px 0 0; color: #d4e0f2; }
+    main { max-width: 1100px; padding: 0 16px; margin: 26px auto; }
+    .panel { background: #fff; border-radius: 12px; padding: 22px; margin: 0 0 22px; box-shadow: 0 3px 12px #00000012; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 16px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+    .card { border: 1px solid #dce4ef; border-radius: 9px; padding: 16px; min-width: 0; overflow-wrap: anywhere; }
+    label { display: block; font-weight: bold; margin: 0 0 5px; }
+    input, select, button { font: inherit; border-radius: 7px; padding: 10px; }
+    input, select { width: 100%; border: 1px solid #bac5d5; }
+    button { border: 0; background: #2458a5; color: white; font-weight: bold; cursor: pointer; }
+    button:hover { background: #173d78; }
+    button:disabled { opacity: .6; cursor: wait; }
+    button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid #71a9ff; outline-offset: 2px; }
+    button.secondary { background: #e4eaf2; color: #253e5d; }
+    button.secondary:hover { background: #ced9e8; }
+    button.danger { background: #a52626; }
+    .actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
+    .notice { min-height: 24px; }
+    .error { color: #a21d1d; }
+    .success { color: #166534; }
+    .muted { color: #586579; }
+    .small { font-size: 14px; }
+    .checkline { display: flex; gap: 8px; align-items: center; margin: 12px 0; }
+    .checkline input { width: auto; }
+    .checkline label { margin: 0; }
+    .card h3 { margin: 0 0 8px; }
+    .card p { margin: 6px 0; }
+    .card select { margin-top: 6px; }
+    [hidden] { display: none !important; }
+    footer { text-align: center; padding: 22px; color: #586579; }
+    a { color: #2458a5; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ShelfSpace</h1>
+    <p>Personal and public media libraries</p>
+  </header>
+  <main>
+    <p><a href="/">Shared Media Catalog</a> | <a href="/admin.html">Administrator</a></p>
+    <section class="panel" id="account-panel">
+      <h2>Registered User Account</h2>
+      <p id="account-message" class="notice" role="status" aria-live="polite"></p>
+      <div id="guest-panel" class="grid">
+        <form id="login-form">
+          <h3>Log In</h3>
+          <label for="login-name">Username</label>
+          <input id="login-name" autocomplete="username" required>
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" autocomplete="current-password" required>
+          <div class="actions"><button type="submit">Log In</button></div>
+        </form>
+        <form id="register-form">
+          <h3>Create Account</h3>
+          <label for="register-name">Username</label>
+          <input id="register-name" autocomplete="username" minlength="3" maxlength="50" required>
+          <label for="register-password">Password (12–128 characters)</label>
+          <input id="register-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+          <div class="actions"><button type="submit">Register</button></div>
+        </form>
+      </div>
+      <div id="member-panel" hidden>
+        <p>Signed in as <strong id="member-name"></strong></p>
+        <button type="button" id="logout-button" class="secondary">Log Out</button>
+      </div>
+    </section>
+
+    <div id="my-area" hidden>
+      <section class="panel">
+        <h2>My Libraries</h2>
+        <form id="new-library-form">
+          <div class="grid">
+            <div><label for="new-name">Library Name</label>
+              <input id="new-name" required maxlength="120" placeholder="My favorite movies"></div>
+          </div>
+          <div class="checkline"><input id="new-public" type="checkbox">
+            <label for="new-public">Make this library public</label></div>
+          <button type="submit">Create Library</button>
+        </form>
+        <p class="muted small">Libraries are private by default. You can create multiple named libraries.</p>
+        <p id="my-message" class="notice" role="status" aria-live="polite"></p>
+        <div id="my-library-list" class="cards"></div>
+      </section>
+      <section class="panel" id="selected-panel" hidden>
+        <h2 id="selected-title">Selected Library</h2>
+        <form id="edit-library-form">
+          <div class="grid">
+            <div><label for="edit-name">Library Name</label>
+              <input id="edit-name" maxlength="120" required></div>
+          </div>
+          <div class="checkline"><input id="edit-public" type="checkbox">
+            <label for="edit-public">Publicly visible</label></div>
+          <div class="actions">
+            <button type="submit">Save Library Settings</button>
+            <button id="delete-library" type="button" class="danger">Delete Library</button>
+          </div>
+        </form>
+        <h3>Add Existing Media</h3>
+        <form id="add-item-form">
+          <div class="grid">
+            <div><label for="media-picker">Media from Shared Catalog</label>
+              <select id="media-picker" required></select></div>
+            <div><label for="new-status">Progress</label>
+              <select id="new-status">
+                <option>Planned</option><option>In Progress</option>
+                <option>Completed</option><option>On Hold</option>
+              </select></div>
+          </div>
+          <div class="actions"><button type="submit">Add to Library</button></div>
+        </form>
+        <h3>Items in This Library</h3>
+        <p id="selected-message" class="notice" role="status" aria-live="polite"></p>
+        <div id="my-items" class="cards"></div>
+      </section>
+    </div>
+
+    <section class="panel">
+      <h2>Browse Public Libraries</h2>
+      <p class="muted">Visitors can browse public collections without an account. Private libraries are never listed here.</p>
+      <form id="public-filter-form">
+        <div class="grid">
+          <div><label for="public-search">Library or Media Title</label>
+            <input id="public-search" type="search" name="search" placeholder="Search titles..."></div>
+          <div><label for="public-category">Category</label>
+            <select id="public-category" name="category">
+              <option value="">All Categories</option><option>Games</option><option>Movies</option>
+              <option>TV Shows</option><option>Books</option><option>Music Albums</option>
+            </select></div>
+          <div><label for="public-status">Progress</label>
+            <select id="public-status" name="status">
+              <option value="">All Progress Statuses</option><option>Planned</option>
+              <option>In Progress</option><option>Completed</option><option>On Hold</option>
+            </select></div>
+          <div><label for="public-year">Release Year</label>
+            <input id="public-year" name="year" type="text" inputmode="numeric" placeholder="e.g. 2024"></div>
+          <div><label for="public-sort">Sort</label>
+            <select id="public-sort" name="sort"><option value="title">Title</option><option value="year">Release Year</option></select></div>
+          <div><label for="public-order">Order</label>
+            <select id="public-order" name="order"><option value="asc">Ascending</option><option value="desc">Descending</option></select></div>
+        </div>
+        <div class="actions"><button type="submit">Search Public Libraries</button>
+          <button id="clear-public" type="button" class="secondary">Clear Filters</button></div>
+      </form>
+      <p id="public-message" class="notice" role="status" aria-live="polite"></p>
+      <h3>Public Libraries</h3>
+      <div id="public-library-list" class="cards"></div>
+      <h3>Public Library Media</h3>
+      <div id="public-items" class="cards"></div>
+      <div id="public-detail" hidden>
+        <h3 id="public-detail-title"></h3>
+        <button id="close-public-detail" type="button" class="secondary">Close Library Details</button>
+        <div id="public-detail-items" class="cards"></div>
+      </div>
+    </section>
+  </main>
+  <footer>ShelfSpace | User Libraries</footer>
+  <script>
+    const $ = id => document.getElementById(id);
+    let activeUser = null;
+    let selectedId = null;
+    let myLibraries = [];
+    let publicRequest = 0;
+    let searchTimer;
+
+    function notice(id, message, error = false) {
+      $(id).textContent = message;
+      $(id).className = `notice ${error ? 'error' : 'success'}`;
+    }
+
+    function node(tag, text, className) {
+      const element = document.createElement(tag);
+      if (text !== undefined) element.textContent = String(text);
+      if (className) element.className = className;
+      return element;
+    }
+
+    function action(label, callback, style = 'secondary') {
+      const button = node('button', label, style);
+      button.type = 'button';
+      button.addEventListener('click', callback);
+      return button;
+    }
+
+    function paragraph(label, value) {
+      return node('p', `${label}: ${value ?? 'N/A'}`, 'small');
+    }
+
+    async function api(url, options = {}) {
+      const headers = { ...(options.headers || {}) };
+      if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+      const response = await fetch(url, {
+        ...options,
+        headers,
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
+      return result;
+    }
+
+    async function refreshSession() {
+      try {
+        const status = await api('/api/users/status');
+        activeUser = status.authenticated ? status.user : null;
+        $('guest-panel').hidden = Boolean(activeUser);
+        $('member-panel').hidden = !activeUser;
+        $('my-area').hidden = !activeUser;
+        if (!status.configured) notice('account-message', 'User registration is not configured on the server.', true);
+        if (activeUser) {
+          $('member-name').textContent = activeUser.username;
+          await Promise.all([loadMyLibraries(), loadCatalog()]);
+        } else {
+          selectedId = null;
+          $('selected-panel').hidden = true;
+          $('my-library-list').replaceChildren();
+          $('my-items').replaceChildren();
+        }
+      } catch (error) {
+        notice('account-message', error.message, true);
+      }
+    }
+
+    $('register-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const submit = event.currentTarget.querySelector('button[type=submit]');
+      submit.disabled = true;
+      try {
+        const username = $('register-name').value.trim();
+        await api('/api/users/register', {
+          method: 'POST',
+          body: JSON.stringify({ username, password: $('register-password').value })
+        });
+        $('login-name').value = username;
+        $('register-form').reset();
+        notice('account-message', 'Account created. Log in with your new credentials.');
+      } catch (error) {
+        notice('account-message', error.message, true);
+      } finally { submit.disabled = false; }
+    });
+
+    $('login-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const submit = event.currentTarget.querySelector('button[type=submit]');
+      submit.disabled = true;
+      try {
+        await api('/api/users/login', {
+          method: 'POST',
+          body: JSON.stringify({ username: $('login-name').value.trim(), password: $('login-password').value })
+        });
+        $('login-form').reset();
+        notice('account-message', 'Logged in successfully.');
+        await refreshSession();
+      } catch (error) {
+        notice('account-message', error.message, true);
+      } finally { submit.disabled = false; }
+    });
+
+    $('logout-button').addEventListener('click', async () => {
+      try {
+        await api('/api/users/logout', { method: 'POST' });
+        notice('account-message', 'Logged out.');
+        await refreshSession();
+      } catch (error) { notice('account-message', error.message, true); }
+    });
+
+    async function loadCatalog() {
+      try {
+        const media = await api('/api/media?sort=title&order=asc');
+        const picker = $('media-picker');
+        picker.replaceChildren();
+        if (!Array.isArray(media) || !media.length) {
+          picker.append(node('option', 'No shared media available'));
+          return;
+        }
+        for (const item of media) {
+          const option = node('option', `${item.title} (${item.category}, ${item.release_year})`);
+          option.value = item.id;
+          picker.append(option);
+        }
+      } catch (error) { notice('selected-message', error.message, true); }
+    }
+
+    async function loadMyLibraries() {
+      try {
+        myLibraries = await api('/api/libraries');
+        const list = $('my-library-list');
+        list.replaceChildren();
+        if (!myLibraries.length) list.append(node('p', 'No libraries yet. Create your first library.'));
+        for (const library of myLibraries) {
+          const card = node('article', undefined, 'card');
+          card.append(node('h3', library.name));
+          card.append(paragraph('Visibility', library.is_public ? 'Public' : 'Private'));
+          card.append(paragraph('Items', library.item_count));
+          card.append(action('Open Library', () => openMyLibrary(library.id)));
+          list.append(card);
+        }
+        if (selectedId !== null) {
+          const exists = myLibraries.some(library => library.id === selectedId);
+          if (exists) await openMyLibrary(selectedId);
+          else { selectedId = null; $('selected-panel').hidden = true; }
+        }
+      } catch (error) { notice('my-message', error.message, true); }
+    }
+
+    async function openMyLibrary(id) {
+      selectedId = Number(id);
+      try {
+        const result = await api(`/api/libraries/${selectedId}`);
+        if (selectedId !== Number(id)) return;
+        $('selected-panel').hidden = false;
+        $('selected-title').textContent = result.library.name;
+        $('edit-name').value = result.library.name;
+        $('edit-public').checked = result.library.is_public;
+        const container = $('my-items');
+        container.replaceChildren();
+        if (!result.items.length) container.append(node('p', 'No media added to this library yet.'));
+        for (const item of result.items) {
+          const card = node('article', undefined, 'card');
+          card.append(node('h3', item.title));
+          card.append(paragraph('Category', item.category));
+          card.append(paragraph('Release Year', item.release_year));
+          const label = node('label', 'Progress');
+          const select = node('select');
+          for (const status of ['Planned', 'In Progress', 'Completed', 'On Hold']) {
+            const option = node('option', status);
+            option.value = status;
+            select.append(option);
+          }
+          select.value = item.progress_status;
+          select.addEventListener('change', async () => {
+            select.disabled = true;
+            try {
+              await api(`/api/libraries/${id}/items/${item.media_id}`, {
+                method: 'PATCH',
+                body: JSON.stringify({ progress_status: select.value })
+              });
+              notice('selected-message', `Progress updated for ${item.title}.`);
+            } catch (error) {
+              notice('selected-message', error.message, true);
+              await openMyLibrary(id);
+            } finally { select.disabled = false; }
+          });
+          const remove = action('Remove', async () => {
+            if (!confirm(`Remove "${item.title}" from this library?`)) return;
+            try {
+              await api(`/api/libraries/${id}/items/${item.media_id}`, { method: 'DELETE' });
+              await loadMyLibraries();
+              notice('selected-message', 'Media removed from library.');
+            } catch (error) { notice('selected-message', error.message, true); }
+          }, 'danger');
+          card.append(label, select, remove);
+          container.append(card);
+        }
+      } catch (error) { notice('selected-message', error.message, true); }
+    }
+
+    $('new-library-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      try {
+        const created = await api('/api/libraries', {
+          method: 'POST',
+          body: JSON.stringify({ name: $('new-name').value.trim(), is_public: $('new-public').checked })
+        });
+        event.currentTarget.reset();
+        notice('my-message', 'Library created successfully.');
+        await loadMyLibraries();
+        await openMyLibrary(created.id);
+        await loadPublic();
+      } catch (error) { notice('my-message', error.message, true); }
+    });
+
+    $('edit-library-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (selectedId === null) return;
+      try {
+        await api(`/api/libraries/${selectedId}`, {
+          method: 'PUT',
+          body: JSON.stringify({ name: $('edit-name').value.trim(), is_public: $('edit-public').checked })
+        });
+        notice('selected-message', 'Library settings saved.');
+        await loadMyLibraries();
+        await loadPublic();
+      } catch (error) { notice('selected-message', error.message, true); }
+    });
+
+    $('delete-library').addEventListener('click', async () => {
+      if (selectedId === null) return;
+      if (!confirm('Permanently delete this library and all of its entries?')) return;
+      try {
+        await api(`/api/libraries/${selectedId}`, { method: 'DELETE' });
+        selectedId = null;
+        $('selected-panel').hidden = true;
+        notice('my-message', 'Library deleted. Shared catalog media remains available.');
+        await loadMyLibraries();
+        await loadPublic();
+      } catch (error) { notice('selected-message', error.message, true); }
+    });
+
+    $('add-item-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      if (selectedId === null) return;
+      try {
+        const mediaId = Number($('media-picker').value);
+        if (!Number.isInteger(mediaId) || mediaId < 1) throw new Error('Select a media item.');
+        await api(`/api/libraries/${selectedId}/items`, {
+          method: 'POST',
+          body: JSON.stringify({ media_id: mediaId, progress_status: $('new-status').value })
+        });
+        notice('selected-message', 'Media added to library.');
+        await loadMyLibraries();
+        await loadPublic();
+      } catch (error) { notice('selected-message', error.message, true); }
+    });
+
+    function mediaCard(item, includeLibrary = false) {
+      const card = node('article', undefined, 'card');
+      card.append(node('h3', item.title));
+      card.append(paragraph('Category', item.category));
+      card.append(paragraph('Creator', item.creator));
+      card.append(paragraph('Release Year', item.release_year));
+      card.append(paragraph('Progress', item.progress_status));
+      if (includeLibrary) {
+        card.append(paragraph('Library', item.library_name));
+        card.append(paragraph('Owner', item.username));
+      }
+      return card;
+    }
+
+    async function loadPublic() {
+      const requestId = ++publicRequest;
+      const values = Object.fromEntries(new FormData($('public-filter-form')).entries());
+      values.year = (values.year || '').trim();
+      const params = new URLSearchParams(values);
+      const libraryParams = new URLSearchParams({ search: values.search || '' });
+      notice('public-message', 'Loading public libraries...');
+      try {
+        const [libraries, items] = await Promise.all([
+          api('/api/public/libraries?' + libraryParams),
+          api('/api/public/library-items?' + params)
+        ]);
+        if (requestId !== publicRequest) return;
+        const list = $('public-library-list');
+        list.replaceChildren();
+        for (const library of libraries) {
+          const card = node('article', undefined, 'card');
+          card.append(node('h3', library.name));
+          card.append(paragraph('Owner', library.username));
+          card.append(paragraph('Items', library.item_count));
+          card.append(action('View Library', () => viewPublicLibrary(library.id)));
+          list.append(card);
+        }
+        if (!libraries.length) list.append(node('p', 'No matching public libraries.'));
+        const results = $('public-items');
+        results.replaceChildren();
+        for (const item of items) results.append(mediaCard(item, true));
+        if (!items.length) results.append(node('p', 'No public media matches these filters.'));
+        notice('public-message', `${libraries.length} public libraries, ${items.length} matching media entries.`);
+      } catch (error) {
+        if (requestId === publicRequest) notice('public-message', error.message, true);
+      }
+    }
+
+    async function viewPublicLibrary(id) {
+      try {
+        const result = await api(`/api/public/libraries/${id}`);
+        $('public-detail').hidden = false;
+        $('public-detail-title').textContent = `${result.library.name} by ${result.library.username}`;
+        const list = $('public-detail-items');
+        list.replaceChildren();
+        for (const item of result.items) list.append(mediaCard(item));
+        if (!result.items.length) list.append(node('p', 'This public library is empty.'));
+        $('public-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (error) { notice('public-message', error.message, true); }
+    }
+
+    $('close-public-detail').addEventListener('click', () => { $('public-detail').hidden = true; });
+    $('public-filter-form').addEventListener('submit', event => { event.preventDefault(); loadPublic(); });
+    $('clear-public').addEventListener('click', () => { $('public-filter-form').reset(); loadPublic(); });
+    $('public-search').addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      ++publicRequest;
+      searchTimer = setTimeout(loadPublic, 250);
+    });
+    for (const id of ['public-category', 'public-status', 'public-year', 'public-sort', 'public-order']) {
+      $(id).addEventListener('change', loadPublic);
+    }
+
+    refreshSession();
+    loadPublic();
+  </script>
+</body>
+</html>
