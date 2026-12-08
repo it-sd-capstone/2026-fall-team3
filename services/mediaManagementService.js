@@ -3,13 +3,6 @@ require('dotenv').config();
 
 const mysql = require('mysql2/promise');
 
-const VALID_STATUSES = [
-  'Planned',
-  'In Progress',
-  'Completed',
-  'On Hold'
-];
-
 function validationError(message) {
   const error = new Error(message);
   error.status = 400;
@@ -39,7 +32,11 @@ function requiredText(value, field, maximum) {
 }
 
 function optionalText(value, field, maximum) {
-  if (value === null || value === undefined || value === '') {
+  if (
+    value === null ||
+    value === undefined ||
+    value === ''
+  ) {
     return null;
   }
 
@@ -56,14 +53,35 @@ function optionalText(value, field, maximum) {
   return text || null;
 }
 
+// Validate information belonging to the shared media catalog.
+// Progress status is not a shared media property.
+// Each user's progress is stored in library_items.
 function validateMedia(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    Array.isArray(input)
+  ) {
     throw validationError('Invalid media information.');
   }
 
-  const title = requiredText(input.title, 'Title', 200);
-  const category = requiredText(input.category, 'Category', 50);
-  const creator = requiredText(input.creator, 'Creator', 150);
+  const title = requiredText(
+    input.title,
+    'Title',
+    200
+  );
+
+  const category = requiredText(
+    input.category,
+    'Category',
+    50
+  );
+
+  const creator = requiredText(
+    input.creator,
+    'Creator',
+    150
+  );
 
   const year = Number(input.release_year);
 
@@ -76,16 +94,6 @@ function validateMedia(input) {
     year > 2100
   ) {
     throw validationError('Enter a valid release year.');
-  }
-
-  const status = requiredText(
-    input.progress_status || 'Planned',
-    'Progress status',
-    30
-  );
-
-  if (!VALID_STATUSES.includes(status)) {
-    throw validationError('Invalid progress status.');
   }
 
   let rating = null;
@@ -102,7 +110,9 @@ function validateMedia(input) {
       rating < 1 ||
       rating > 10
     ) {
-      throw validationError('Rating must be between 1 and 10.');
+      throw validationError(
+        'Rating must be between 1 and 10.'
+      );
     }
   }
 
@@ -111,10 +121,17 @@ function validateMedia(input) {
     category,
     creator,
     release_year: year,
-    progress_status: status,
-    platform: optionalText(input.platform, 'Platform', 80),
+    platform: optionalText(
+      input.platform,
+      'Platform',
+      80
+    ),
     rating,
-    notes: optionalText(input.notes, 'Notes', 5000)
+    notes: optionalText(
+      input.notes,
+      'Notes',
+      5000
+    )
   };
 }
 
@@ -133,10 +150,14 @@ function validateId(id) {
 }
 
 async function connectDatabase() {
-  const url = process.env.DATABASE_URL || process.env.MYSQL_URL;
+  const url =
+    process.env.DATABASE_URL ||
+    process.env.MYSQL_URL;
 
   if (!url) {
-    throw new Error('MySQL connection URL is missing.');
+    throw new Error(
+      'MySQL connection URL is missing.'
+    );
   }
 
   return mysql.createConnection(url);
@@ -149,13 +170,21 @@ async function findCategoryId(connection, category) {
   );
 
   if (rows.length === 0) {
-    throw validationError('The selected category does not exist.');
+    throw validationError(
+      'The selected category does not exist.'
+    );
   }
 
   return rows[0].id;
 }
 
-// Add a new media record.
+// Add an administrator-managed media record.
+// Do not assign a global progress status.
+//
+// The existing database temporarily retains its legacy
+// progress_status column with DEFAULT 'Planned'.
+// MySQL automatically supplies that default until the
+// column is removed in a later migration.
 async function createMedia(input) {
   const media = validateMedia(input);
   const connection = await connectDatabase();
@@ -172,17 +201,15 @@ async function createMedia(input) {
         title,
         creator,
         release_year,
-        progress_status,
         platform,
         rating,
         notes
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         typeId,
         media.title,
         media.creator,
         media.release_year,
-        media.progress_status,
         media.platform,
         media.rating,
         media.notes
@@ -198,7 +225,11 @@ async function createMedia(input) {
   }
 }
 
-// Edit an existing media record.
+// Edit shared media information only.
+// Never change progress statuses in personal libraries.
+//
+// Progress is managed independently through
+// libraryService.updateLibraryItemStatus().
 async function updateMedia(id, input) {
   const mediaId = validateId(id);
   const media = validateMedia(input);
@@ -216,7 +247,6 @@ async function updateMedia(id, input) {
         title = ?,
         creator = ?,
         release_year = ?,
-        progress_status = ?,
         platform = ?,
         rating = ?,
         notes = ?
@@ -226,7 +256,6 @@ async function updateMedia(id, input) {
         media.title,
         media.creator,
         media.release_year,
-        media.progress_status,
         media.platform,
         media.rating,
         media.notes,
@@ -235,7 +264,9 @@ async function updateMedia(id, input) {
     );
 
     if (result.affectedRows === 0) {
-      throw notFoundError('Media record not found.');
+      throw notFoundError(
+        'Media record not found.'
+      );
     }
 
     return {
@@ -247,7 +278,11 @@ async function updateMedia(id, input) {
   }
 }
 
-// Delete a media record.
+// Delete an administrator-managed media record.
+//
+// The library_items foreign key uses ON DELETE CASCADE,
+// so references to deleted media are also removed
+// from individual user libraries.
 async function deleteMedia(id) {
   const mediaId = validateId(id);
   const connection = await connectDatabase();
@@ -259,7 +294,9 @@ async function deleteMedia(id) {
     );
 
     if (result.affectedRows === 0) {
-      throw notFoundError('Media record not found.');
+      throw notFoundError(
+        'Media record not found.'
+      );
     }
 
     return {
