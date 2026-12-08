@@ -1,15 +1,29 @@
 
 # ShelfSpace Media Library
 
-**Version 0.3.0**
+**Version 0.4.0**
 
-ShelfSpace is a shared media library website built for the
+ShelfSpace is a web-based media library developed for the
 CVTC IT Software Developer Capstone project.
 
-The website allows visitors to browse and organize a shared
-collection of games, movies, TV shows, books, and music
-albums. Administrators can securely add, edit, and delete
-media records stored in a MySQL database.
+The application provides a shared catalog of games, movies,
+TV shows, books, and music albums. Administrators manage
+the catalog, while registered users create personal libraries
+and track their progress independently.
+
+Visitors can browse the catalog and public user libraries
+without creating an account.
+
+## Live Website
+
+**Website:**  
+https://2026-fall-team3-production-4e2c.up.railway.app/
+
+**Personal and Public Libraries:**  
+https://2026-fall-team3-production-4e2c.up.railway.app/libraries.html
+
+**Administrator Dashboard:**  
+https://2026-fall-team3-production-4e2c.up.railway.app/admin.html
 
 ## Technology Stack
 
@@ -17,25 +31,24 @@ media records stored in a MySQL database.
 - Express 5
 - MySQL
 - HTML, CSS, and JavaScript
-- Railway for application and database hosting
-- Node.js built-in test runner
+- Railway for hosting
 - Git and GitHub for version control
+- Node.js built-in test runner
 
 ## Features
 
-### Public Media Library
+### 1. Shared Media Catalog
 
 Visitors can:
 
-- Browse the shared media collection.
+- Browse media records without logging in.
 - Search for media by title.
-- Filter records by media category.
-- Filter records by progress status.
-- Sort records by title or release year.
-- Change the sorting direction.
-- View media information without logging in.
+- Filter by media category.
+- Sort by title or release year.
+- Choose ascending or descending sorting.
+- View creator, year, platform, rating, and notes.
 
-Supported categories:
+Five supported media categories:
 
 1. Games
 2. Movies
@@ -43,77 +56,163 @@ Supported categories:
 4. Books
 5. Music Albums
 
-Each record includes a title, category, creator, release year,
-and progress status.
+The initial seed contains 20 media records.
 
-Optional information includes platform, rating, and notes.
+The deployed production database contained 22 media
+records during the December 8, 2026 verification.
 
-### Administrator Management
+The shared catalog does not have a global progress status.
+
+### 2. Administrator Management
 
 Administrators can:
 
-- Log in using configured credentials.
-- Add new media records.
+- Log in using configured administrator credentials.
+- Add new shared media records.
 - Edit existing media records.
-- Delete records after confirmation.
-- View and refresh the shared collection.
-- Log out of the administrator dashboard.
+- Delete media records.
+- Refresh the media collection.
+- Export the shared catalog to CSV.
+- Log out securely.
 
-Media changes are saved in MySQL and remain available
-after refreshing the website.
+Administrator actions are protected by authentication.
 
-Administrator-only API endpoints require a valid session.
-Unauthenticated visitors cannot add, edit, or delete records.
+The CSV export includes catalog information, not private
+user-library progress.
 
-### Database
+### 3. Registered User Accounts
 
-ShelfSpace uses two main database tables:
+Regular visitors can register accounts with a username
+and password.
 
-- `media_types`: Stores the available media categories.
-- `media_items`: Stores individual media records.
+Registered users can:
 
-Records are associated with their categories using a
-foreign key.
+- Log in and log out.
+- Maintain separate personal-library sessions.
+- Create multiple named media libraries.
+- Access libraries belonging to their account.
 
-The project includes an initial set of 20 sample records.
+Regular user authentication is separate from administrator
+authentication.
+
+Passwords are stored as salted hashes rather than
+plaintext.
+
+### 4. Personal Media Libraries
+
+Each registered user can:
+
+- Create one or more named libraries.
+- Rename existing libraries.
+- Delete owned libraries.
+- Choose public or private visibility.
+- Add media from the shared catalog.
+- Remove media from their libraries.
+- Track progress separately for each library entry.
+
+Supported progress statuses:
+
+- Planned
+- In Progress
+- Completed
+- On Hold
+
+The same media record can have different progress statuses
+in different personal libraries.
+
+New libraries are private by default.
+
+### 5. Public Library Browsing
+
+Visitors can browse public libraries without logging in.
+
+The public browsing interface supports:
+
+- Searching by library name or media title.
+- Filtering by media category.
+- Filtering by per-library progress status.
+- Filtering by release year.
+- Sorting by title or release year.
+- Ascending and descending ordering.
+- Viewing individual public-library contents.
+
+Private libraries are excluded from public browsing.
+
+## Database Structure
+
+ShelfSpace uses five main MySQL tables.
+
+| Table | Purpose |
+|---|---|
+| `media_types` | Available media categories |
+| `media_items` | Shared catalog records |
+| `users` | Registered user accounts |
+| `libraries` | Named, user-owned libraries |
+| `library_items` | Media entries and individual progress |
+
+Personal progress is stored in:
+
+`library_items.progress_status`
+
+The former global column,
+`media_items.progress_status`, was removed from the
+production database on December 8, 2026.
+
+Foreign keys connect the tables and enforce their
+relationships.
 
 ## Installation
 
-1. Install Node.js 22 or newer and Git.
-2. Clone the assigned GitHub repository.
-3. Open the project folder in Git Bash.
+1. Install Node.js 22 or newer, Git, and MySQL.
+2. Clone the GitHub repository:
+
+```bash
+git clone git@github.com:it-sd-capstone/2026-fall-team3.git
+```
+
+3. Enter the project directory:
+
+```bash
+cd 2026-fall-team3
+```
+
 4. Install dependencies:
 
 ```bash
-npm install
+npm ci
 ```
 
-5. Create a MySQL database.
+5. Create an empty MySQL database.
 6. Copy `.env.example` to `.env`.
-7. Configure the database connection and administrator
-   credentials in `.env`.
+7. Configure the database connection and authentication
+   secrets in `.env`.
 
-Example configuration:
+Example environment variables:
 
 ```env
 DATABASE_URL=mysql://USER:PASSWORD@HOST:3306/DATABASE
 PORT=3000
 ADMIN_PASSWORD=REPLACE_WITH_PRIVATE_STRONG_PASSWORD
 ADMIN_SESSION_SECRET=REPLACE_WITH_PRIVATE_RANDOM_SECRET
+USER_SESSION_SECRET=REPLACE_WITH_ANOTHER_PRIVATE_RANDOM_SECRET
 ```
 
 The administrator password must contain at least 12
-characters. The session secret must contain at least 32
 characters.
 
-Never commit actual database credentials, administrator
-passwords, or session secrets to GitHub.
+Both session secrets must contain at least 32 characters.
 
-Railway can use `MYSQL_URL` instead of `DATABASE_URL`.
+Use different, randomly generated secrets.
+
+Railway deployments can use `MYSQL_URL` instead of
+`DATABASE_URL`.
+
+Never commit real database passwords, session secrets,
+or `.env` files to GitHub.
 
 ## Database Initialization
 
-For a new database, run:
+For a new, empty database, run:
 
 ```bash
 node db/init.js
@@ -124,184 +223,230 @@ This executes:
 - `db/schema.sql`
 - `db/seed.sql`
 
-The initialization script creates the database tables
-and inserts the initial sample records.
+The schema creates five tables, and the seed file adds
+the five media categories and 20 sample records.
 
-Database initialization is a setup operation, not a
-normal application startup requirement.
+Do not use database initialization to reset an existing
+production environment.
 
-Do not automatically rerun the seed script on every
-server restart, because intentionally deleted sample
-records could be inserted again.
+### Existing Database Migration
 
-## Running ShelfSpace
+To preview the migration configuration:
 
-Start the website using:
+```bash
+node db/migrate.js
+```
+
+To apply the table-creation checks:
+
+```bash
+node db/migrate.js --apply
+```
+
+The migration script uses `CREATE TABLE IF NOT EXISTS`.
+It does not automatically remove obsolete columns from
+existing tables.
+
+Back up production data before making schema changes.
+
+## Running the Website
+
+Start ShelfSpace:
 
 ```bash
 npm start
 ```
 
-Open the local website at:
+Open the following pages locally:
 
-http://localhost:3000
-
-Administrator dashboard:
-
-http://localhost:3000/admin.html
-
-Deployed website:
-
-https://2026-fall-team3-production-4e2c.up.railway.app/
-
-Deployed administrator dashboard:
-
-https://2026-fall-team3-production-4e2c.up.railway.app/admin.html
+- Homepage: http://localhost:3000/
+- Libraries: http://localhost:3000/libraries.html
+- Administrator: http://localhost:3000/admin.html
 
 ## API Endpoints
 
-### Public Routes
+### Health Checks
 
-- `GET /health`: Application health check.
-- `GET /health/db`: MySQL connection health check.
-- `GET /api/media`: Retrieve shared media records.
+- `GET /health`
+- `GET /health/db`
 
-The media endpoint supports these optional query parameters:
+### Shared Media Catalog
+
+- `GET /api/media`
+- `POST /api/media` (administrator)
+- `PUT /api/media/:id` (administrator)
+- `DELETE /api/media/:id` (administrator)
+
+Shared catalog browsing supports:
 
 - `search`
 - `category`
-- `status`
 - `sort`
 - `order`
 
-### Administrator Routes
+### Administrator Authentication
 
-- `GET /api/admin/status`: Check authentication status.
-- `POST /api/admin/login`: Administrator login.
-- `POST /api/admin/logout`: Administrator logout.
-- `GET /api/admin/check`: Verify administrator access.
+- `GET /api/admin/status`
+- `POST /api/admin/login`
+- `POST /api/admin/logout`
+- `GET /api/admin/check`
 
-Protected media management routes:
+### CSV Export
 
-- `POST /api/media`: Add a media record.
-- `PUT /api/media/:id`: Edit an existing record.
-- `DELETE /api/media/:id`: Delete an existing record.
+- `GET /api/admin/media/export.csv`
 
-All media modification routes require administrator
-authentication.
+CSV export requires administrator authentication.
 
-## Testing
+### Registered User Accounts
 
-ShelfSpace includes automated tests using the Node.js
-built-in test runner.
+- `GET /api/users/status`
+- `POST /api/users/register`
+- `POST /api/users/login`
+- `POST /api/users/logout`
+- `GET /api/users/me`
 
-To run the configured test suite:
+### Personal Library Management
+
+The following routes require registered-user
+authentication:
+
+- `GET /api/libraries`
+- `POST /api/libraries`
+- `GET /api/libraries/:id`
+- `PUT /api/libraries/:id`
+- `DELETE /api/libraries/:id`
+- `POST /api/libraries/:id/items`
+- `PATCH /api/libraries/:id/items/:mediaId`
+- `DELETE /api/libraries/:id/items/:mediaId`
+
+### Public Library Browsing
+
+These routes do not require login:
+
+- `GET /api/public/libraries`
+- `GET /api/public/libraries/:id`
+- `GET /api/public/library-items`
+
+The public library item endpoint supports search,
+category, progress status, release year, and sorting
+filters.
+
+## Automated Testing
+
+Run the complete test suite:
 
 ```bash
 npm test
 ```
 
-To test the website:
+Other useful commands:
 
 ```bash
 npm run test:web
-```
-
-To test the administrator functionality:
-
-```bash
-node --test test/admin.test.js
-```
-
-To test the media service:
-
-```bash
-node --test test/media.test.js
-```
-
-To test the actual database connection:
-
-```bash
+npm run test:auth
 npm run test:db
 ```
 
-The database integration test is skipped when neither
-`DATABASE_URL` nor `MYSQL_URL` is configured.
+Individual test files can also be executed using
+Node.js's built-in test runner.
 
-When a database URL is configured, the test attempts
-a real connection and executes `SELECT 1`.
+### Latest Test Results
 
-### Latest Local Test Results
+December 8, 2026:
 
-November 23, 2026:
+| Result | Count |
+|---|---:|
+| Total | 27 |
+| Passed | 26 |
+| Failed | 0 |
+| Skipped | 1 |
 
-- Total tests: 10
-- Passed: 9
-- Failed: 0
-- Skipped: 1
+The skipped integration test requires a configured
+local MySQL connection.
 
-The database integration test was skipped because a
-local database URL was not configured.
+Automated tests cover:
 
-Administrator tests verify authentication and protected
-media modification operations using mocked database
-connections.
-
-Manual testing of the deployed application confirmed
-administrator access and media management functionality.
+- Website health and homepage
+- Public media browsing
+- Safe search and sorting
+- Administrator authentication
+- Protected media CRUD operations
+- CSV export and escaping
+- Registered-user authentication
+- Personal-library creation and ownership
+- Independent progress statuses
+- Public and private library visibility
+- Cross-site request protections
+- Safe database error responses
 
 ## Security
 
 ShelfSpace includes:
 
-- Administrator password verification.
-- Signed, expiring administrator session cookies.
-- HTTP-only cookies.
-- SameSite cookie restrictions.
-- Same-origin checks on modification requests.
-- Basic login attempt limiting.
-- Server-side validation of media information.
-- Parameterized SQL queries.
-- Administrator-only modification endpoints.
+- Salted password hashing for registered users
+- Signed, expiring session cookies
+- HTTP-only authentication cookies
+- SameSite cookie restrictions
+- Same-origin checks for modifying requests
+- Login and registration attempt limits
+- Server-side input validation
+- Parameterized SQL queries
+- Administrator-only media modifications
+- User ownership checks on personal libraries
+- Public and private library access controls
 
-The application is a capstone project and has not
-undergone a comprehensive production security audit.
+This is an educational capstone application and has
+not undergone a comprehensive professional security
+audit.
 
 ## Development History
 
-### v0.0.0 - Initial Technology Stack
+### v0.0.0: Initial Technology Stack
 
-- Node.js and Express application.
-- Basic homepage.
-- Health check routes.
-- Initial MySQL connection testing.
-- Railway deployment setup.
+- Created the Node.js and Express application.
+- Added health-check endpoints.
+- Configured MySQL connectivity.
+- Established Railway deployment.
 
-### v0.1.0 - Shared Media Library
+### v0.1.0: Shared Media Catalog
 
-- MySQL media database schema.
-- Five media categories.
-- Initial collection of 20 sample records.
-- Public media browsing.
-- Search and filter functionality.
-- Title and release year sorting.
-- Automated media service tests.
+- Added the MySQL media schema.
+- Created five supported categories.
+- Added 20 sample records.
+- Implemented public browsing, search, and sorting.
 
-### v0.2.0 - Administrator Media Management
+### v0.2.0: Administrator Management
 
-- Administrator login and logout.
-- Signed administrator sessions.
-- Protected media management API.
-- Add, edit, and delete functionality.
-- Administrator dashboard.
-- Input validation.
-- Automated authentication and CRUD tests.
-- Improved test configuration.
+- Added administrator authentication.
+- Implemented protected media CRUD operations.
+- Created the administrator dashboard.
+- Added input validation and automated tests.
+
+### v0.3.0: Export and Improvements
+
+- Added administrator CSV export.
+- Improved validation and user feedback.
+- Expanded automated tests and application reliability.
+
+### v0.4.0: Registered Users and Personal Libraries
+
+- Added registered-user accounts and sessions.
+- Added multiple named libraries per user.
+- Implemented public and private library visibility.
+- Added independent progress tracking for each entry.
+- Added public-library searching and filtering.
+- Expanded ownership, privacy, and authentication tests.
+- Removed obsolete global progress tracking.
+- Updated the schema and sample catalog data.
 
 ## Project Status
 
-ShelfSpace v0.2.0 implements the core shared media
-library and administrator management functionality.
+ShelfSpace v0.4.0 implements the three core capstone
+goals:
 
-The project continues to be tested and refined as
-part of the CVTC IT Software Developer Capstone.
+1. Administrator CRUD for the shared media catalog.
+2. Registered-user libraries with individual progress.
+3. Public browsing, searching, filtering, and sorting.
+
+The project is deployed on Railway and maintained
+through its GitHub repository.
