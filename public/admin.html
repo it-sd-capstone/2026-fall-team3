@@ -170,7 +170,6 @@
   </header>
 
   <main>
-    <!-- Administrator login -->
     <section id="login-panel"
              class="panel login-panel">
       <h2>Administrator Login</h2>
@@ -198,7 +197,6 @@
        role="status"
        aria-live="polite"></p>
 
-    <!-- Administrator dashboard -->
     <div id="admin-panel" hidden>
 
       <section class="panel">
@@ -228,7 +226,6 @@
            aria-live="polite"></p>
       </section>
 
-      <!-- Add and edit media -->
       <section class="panel">
         <h2 id="form-title">Add Media</h2>
 
@@ -271,11 +268,18 @@
               <label for="release_year">
                 Release Year *
               </label>
+
+              <!--
+                Issue #4:
+                Text input accepts whitespace, allowing us
+                to trim and validate it ourselves.
+              -->
               <input id="release_year"
                      name="release_year"
-                     type="number"
-                     min="1800"
-                     max="2100"
+                     type="text"
+                     inputmode="numeric"
+                     autocomplete="off"
+                     placeholder="e.g. 2026"
                      required>
             </div>
 
@@ -309,11 +313,13 @@
               <label for="rating">
                 Rating (1-10, Optional)
               </label>
+
               <input id="rating"
                      name="rating"
-                     type="number"
-                     min="1"
-                     max="10">
+                     type="text"
+                     inputmode="numeric"
+                     autocomplete="off"
+                     placeholder="e.g. 8">
             </div>
           </div>
 
@@ -344,7 +350,6 @@
            aria-live="polite"></p>
       </section>
 
-      <!-- Existing media -->
       <section class="panel">
         <div class="top-row">
           <h2>Manage Media Records</h2>
@@ -372,7 +377,7 @@
     </p>
   </main>
 
-  <footer>ShelfSpace v0.2.0 Development</footer>
+  <footer>ShelfSpace v0.3.0 Development</footer>
 
   <script>
     const loginPanel =
@@ -462,6 +467,46 @@
       return mediaForm.elements.namedItem(name);
     }
 
+    /*
+      Issue #4:
+      Accept numeric text with surrounding whitespace.
+      Reject letters, decimals, and out-of-range values
+      with specific, understandable feedback.
+    */
+    function readWholeNumber(
+      name,
+      label,
+      minimum,
+      maximum,
+      required
+    ) {
+      const input = field(name);
+      const text = input.value.trim();
+
+      if (!text && !required) {
+        return '';
+      }
+
+      const validDigits = /^\d+$/.test(text);
+      const number = validDigits ? Number(text) : NaN;
+
+      if (
+        !validDigits ||
+        !Number.isSafeInteger(number) ||
+        number < minimum ||
+        number > maximum
+      ) {
+        input.focus();
+
+        throw new Error(
+          `${label} must be a whole number ` +
+          `from ${minimum} to ${maximum}.`
+        );
+      }
+
+      return number;
+    }
+
     function createMediaCard(item) {
       const card = document.createElement('article');
       card.className = 'media-card';
@@ -487,6 +532,7 @@
       const edit = document.createElement('button');
       edit.type = 'button';
       edit.textContent = 'Edit';
+
       edit.addEventListener('click', () => {
         editingId = item.id;
 
@@ -595,7 +641,7 @@
       }
     }
 
-    // Download CSV using the authenticated session.
+    // Existing administrator CSV export remains intact.
     async function downloadCsv() {
       exportButton.disabled = true;
       showMessage(exportMessage, 'Preparing CSV download...');
@@ -629,7 +675,6 @@
         }
 
         const blob = await response.blob();
-
         const downloadUrl = URL.createObjectURL(blob);
         const link = document.createElement('a');
 
@@ -720,13 +765,30 @@
         document.getElementById('save-button');
       button.disabled = true;
 
-      const record = Object.fromEntries(
-        new FormData(mediaForm).entries()
-      );
-
       const wasEditing = editingId !== null;
 
       try {
+        const record = Object.fromEntries(
+          new FormData(mediaForm).entries()
+        );
+
+        // Validate and normalize numeric fields.
+        record.release_year = readWholeNumber(
+          'release_year',
+          'Release year',
+          1800,
+          2100,
+          true
+        );
+
+        record.rating = readWholeNumber(
+          'rating',
+          'Rating',
+          1,
+          10,
+          false
+        );
+
         await request(
           wasEditing
             ? `/api/media/${editingId}`
