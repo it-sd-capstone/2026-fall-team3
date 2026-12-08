@@ -3,13 +3,14 @@
   "name": "shelfspace-stack-check",
   "version": "0.3.0",
   "private": true,
-  "description": "ShelfSpace shared media library with administrator management",
+  "description": "ShelfSpace media library with administrator management and registered user accounts",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/admin.test.js test/database.test.js test/export.test.js test/media.test.js test/web.test.js",
+    "test": "node --test test/*.test.js",
     "test:web": "node --test test/web.test.js",
-    "test:db": "node --test test/database.test.js"
+    "test:db": "node --test test/database.test.js",
+    "test:auth": "node --test test/userAuth.test.js"
   },
   "engines": {
     "node": ">=22"
@@ -20,5 +21,6 @@
     "dotenv": "^17.4.2"
   }
 }
+
 
 
