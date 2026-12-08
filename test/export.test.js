@@ -31,7 +31,7 @@ test('CSV values escape commas, quotes and newlines', () => {
   assert.equal(escapeCsvValue(undefined), '""');
 });
 
-// Verify potentially dangerous spreadsheet formulas.
+// Verify protection against spreadsheet formulas.
 test('CSV values protect against spreadsheet formulas', () => {
   for (const value of [
     '=2+2',
@@ -50,7 +50,8 @@ test('CSV values protect against spreadsheet formulas', () => {
   }
 });
 
-// Verify exported records use the expected columns.
+// Verify exported records use the shared catalog columns.
+// Legacy progress statuses must not appear in CSV exports.
 test('CSV output includes headers and media records', () => {
   const records = [
     {
@@ -59,7 +60,10 @@ test('CSV output includes headers and media records', () => {
       category: 'Games',
       creator: 'Test Studio',
       release_year: 2026,
+
+      // This legacy property must be ignored.
       progress_status: 'Completed',
+
       platform: 'PC',
       rating: 9,
       notes: 'First line\nSecond line'
@@ -68,10 +72,12 @@ test('CSV output includes headers and media records', () => {
 
   const csv = formatMediaCsv(records);
 
-  assert.ok(
-    csv.startsWith(
-      '"ID","Title","Category","Creator",'
-    )
+  const header = csv.split('\r\n')[0];
+
+  assert.equal(
+    header,
+    '"ID","Title","Category","Creator",' +
+    '"Release Year","Platform","Rating","Notes"'
   );
 
   assert.ok(
@@ -83,21 +89,41 @@ test('CSV output includes headers and media records', () => {
   );
 
   assert.ok(
-    csv.includes('"Completed","PC","9"')
+    csv.includes('"2026","PC","9"')
+  );
+
+  // Personal progress must never be exported
+  // as part of shared catalog data.
+  assert.doesNotMatch(
+    csv,
+    /Progress Status/
+  );
+
+  assert.doesNotMatch(
+    csv,
+    /Completed/
   );
 
   assert.ok(csv.endsWith('\r\n'));
 });
 
-// Verify an empty database still produces a valid CSV.
+// Verify an empty catalog still produces valid CSV.
 test('Empty media collection exports its headers', () => {
   const csv = formatMediaCsv([]);
 
-  assert.equal(csv.trimEnd().split('\r\n').length, 1);
-  assert.ok(csv.includes('"ID","Title","Category"'));
+  assert.equal(
+    csv.trimEnd().split('\r\n').length,
+    1
+  );
+
+  assert.equal(
+    csv.trimEnd(),
+    '"ID","Title","Category","Creator",' +
+    '"Release Year","Platform","Rating","Notes"'
+  );
 });
 
-// Invalid input should not create a CSV.
+// Invalid input should not create CSV output.
 test('CSV formatter rejects invalid records', () => {
   assert.throws(
     () => formatMediaCsv(null),
@@ -105,7 +131,8 @@ test('CSV formatter rejects invalid records', () => {
   );
 });
 
-// Test the protected endpoint without a real MySQL server.
+// Test the protected export endpoint with mocked MySQL.
+// No production database records are changed.
 test('CSV endpoint requires login and exports records', async t => {
   const previous = {
     ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
@@ -113,7 +140,9 @@ test('CSV endpoint requires login and exports records', async t => {
     DATABASE_URL: process.env.DATABASE_URL
   };
 
-  process.env.ADMIN_PASSWORD = 'export-test-password-12345';
+  process.env.ADMIN_PASSWORD =
+    'export-test-password-12345';
+
   process.env.ADMIN_SESSION_SECRET =
     'export-test-secret-'.repeat(4);
 
@@ -132,14 +161,25 @@ test('CSV endpoint requires login and exports records', async t => {
 
   let databaseClosed = false;
 
-  // Mock the database connection.
+  // Mock the MySQL connection.
   t.mock.method(
     mysql,
     'createConnection',
     async () => ({
       execute: async (sql, values) => {
-        assert.match(sql, /FROM media_items AS m/);
+        assert.match(
+          sql,
+          /FROM media_items AS m/
+        );
+
         assert.deepEqual(values, []);
+
+        // The export query must not retrieve
+        // the old global progress column.
+        assert.doesNotMatch(
+          sql,
+          /progress_status/
+        );
 
         return [[{
           id: 1,
@@ -147,7 +187,6 @@ test('CSV endpoint requires login and exports records', async t => {
           category: 'Movies',
           creator: 'Test Studio',
           release_year: 2026,
-          progress_status: 'Planned',
           platform: null,
           rating: null,
           notes: 'Test export'
@@ -180,15 +219,16 @@ test('CSV endpoint requires login and exports records', async t => {
   const base =
     `http://127.0.0.1:${server.address().port}`;
 
-  const route = '/api/admin/media/export.csv';
+  const route =
+    '/api/admin/media/export.csv';
 
-  // Visitors must not be able to download CSV.
+  // Visitors must not be allowed to export.
   const unauthorized = await fetch(base + route);
 
   assert.equal(unauthorized.status, 401);
   assert.equal(databaseClosed, false);
 
-  // Log in with temporary test credentials.
+  // Authenticate with temporary test credentials.
   const login = await fetch(
     base + '/api/admin/login',
     {
@@ -204,16 +244,21 @@ test('CSV endpoint requires login and exports records', async t => {
 
   assert.equal(login.status, 200);
 
-  const setCookie = login.headers.get('set-cookie');
+  const setCookie =
+    login.headers.get('set-cookie');
 
   assert.ok(setCookie);
 
-  const cookie = setCookie.split(';')[0];
+  const cookie =
+    setCookie.split(';')[0];
 
-  // An authenticated administrator can export.
-  const response = await fetch(base + route, {
-    headers: { Cookie: cookie }
-  });
+  // Authenticated administrators can export.
+  const response = await fetch(
+    base + route,
+    {
+      headers: { Cookie: cookie }
+    }
+  );
 
   assert.equal(response.status, 200);
 
@@ -247,6 +292,18 @@ test('CSV endpoint requires login and exports records', async t => {
   assert.ok(csv.includes('"Test Movie"'));
   assert.ok(csv.includes('"Movies"'));
   assert.ok(csv.includes('"Test export"'));
+
+  assert.ok(
+    csv.includes(
+      '"ID","Title","Category","Creator",' +
+      '"Release Year","Platform","Rating","Notes"'
+    )
+  );
+
+  assert.doesNotMatch(
+    csv,
+    /Progress Status/
+  );
 
   // Database connections must be closed.
   assert.equal(databaseClosed, true);
