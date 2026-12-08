@@ -2,10 +2,11 @@
 -- ShelfSpace Database Schema
 -- Shared media catalog and registered user libraries.
 --
--- This schema preserves existing media records.
--- The old media_items.progress_status column remains
--- temporarily for compatibility with existing code.
--- New progress statuses belong to library_items.
+-- Shared catalog records do not contain progress status.
+-- Each user library entry has its own progress status.
+--
+-- CREATE TABLE IF NOT EXISTS does not modify
+-- existing production tables.
 
 -- Shared media categories.
 CREATE TABLE IF NOT EXISTS media_types (
@@ -13,21 +14,13 @@ CREATE TABLE IF NOT EXISTS media_types (
     name VARCHAR(50) NOT NULL UNIQUE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Administrator-managed media catalog.
+-- Administrator-managed shared media catalog.
 CREATE TABLE IF NOT EXISTS media_items (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     type_id INT UNSIGNED NOT NULL,
     title VARCHAR(200) NOT NULL,
     creator VARCHAR(150) NOT NULL,
     release_year SMALLINT UNSIGNED NOT NULL,
-
-    -- Legacy column retained for compatibility.
-    progress_status ENUM(
-        'Planned',
-        'In Progress',
-        'Completed',
-        'On Hold'
-    ) NOT NULL DEFAULT 'Planned',
 
     platform VARCHAR(80),
     rating TINYINT UNSIGNED,
@@ -52,7 +45,6 @@ CREATE TABLE IF NOT EXISTS media_items (
 
     INDEX idx_media_title (title),
     INDEX idx_media_type (type_id),
-    INDEX idx_media_status (progress_status),
     INDEX idx_media_release_year (release_year)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -72,7 +64,7 @@ CREATE TABLE IF NOT EXISTS users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Named libraries owned by individual users.
--- Private by default.
+-- Libraries are private by default.
 CREATE TABLE IF NOT EXISTS libraries (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id INT UNSIGNED NOT NULL,
@@ -104,8 +96,9 @@ CREATE TABLE IF NOT EXISTS libraries (
     )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Media records added to individual libraries.
--- Each library has its own progress information.
+-- Media entries belonging to individual libraries.
+-- The same media may have different progress
+-- statuses in different libraries.
 CREATE TABLE IF NOT EXISTS library_items (
     id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     library_id INT UNSIGNED NOT NULL,
