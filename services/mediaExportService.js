@@ -1,14 +1,16 @@
 
 const { getMedia } = require('./mediaService');
 
-// Columns included in the CSV download.
+// Columns exported from the shared media catalog.
+//
+// Progress status is excluded because progress belongs
+// to individual entries in personal user libraries.
 const CSV_COLUMNS = [
   ['id', 'ID'],
   ['title', 'Title'],
   ['category', 'Category'],
   ['creator', 'Creator'],
   ['release_year', 'Release Year'],
-  ['progress_status', 'Progress Status'],
   ['platform', 'Platform'],
   ['rating', 'Rating'],
   ['notes', 'Notes']
@@ -24,7 +26,10 @@ function escapeCsvValue(value) {
 
   // Prevent spreadsheet applications from treating
   // user-entered text as a formula.
-  if (/^\s*[=+\-@]/.test(text) || /^[\t\r\n]/.test(text)) {
+  if (
+    /^\s*[=+\-@]/.test(text) ||
+    /^[\t\r\n]/.test(text)
+  ) {
     text = "'" + text;
   }
 
@@ -36,10 +41,12 @@ function escapeCsvValue(value) {
   return `"${text}"`;
 }
 
-// Format all media records into a CSV document.
+// Format shared media records into a CSV document.
 function formatMediaCsv(records) {
   if (!Array.isArray(records)) {
-    throw new TypeError('Media records must be an array.');
+    throw new TypeError(
+      'Media records must be an array.'
+    );
   }
 
   const header = CSV_COLUMNS
@@ -55,7 +62,8 @@ function formatMediaCsv(records) {
   return [header, ...rows].join('\r\n') + '\r\n';
 }
 
-// Retrieve records from MySQL and generate CSV.
+// Retrieve shared catalog records from MySQL
+// and generate the CSV download.
 async function exportMediaCsv() {
   const records = await getMedia({
     sort: 'title',
