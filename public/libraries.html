@@ -374,7 +374,7 @@
           method: 'POST',
           body: JSON.stringify({ name: $('new-name').value.trim(), is_public: $('new-public').checked })
         });
-        event.currentTarget.reset();
+        $('new-library-form').reset();
         notice('my-message', 'Library created successfully.');
         await loadMyLibraries();
         await openMyLibrary(created.id);
