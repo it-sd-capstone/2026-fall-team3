@@ -229,6 +229,12 @@
       <section class="panel">
         <h2 id="form-title">Add Media</h2>
 
+        <p>
+          Media records are shared across ShelfSpace.
+          Progress is tracked separately in each user's
+          personal libraries.
+        </p>
+
         <form id="media-form">
           <div class="grid">
             <div>
@@ -281,23 +287,6 @@
                      autocomplete="off"
                      placeholder="e.g. 2026"
                      required>
-            </div>
-
-            <div>
-              <label for="progress_status">
-                Progress Status
-              </label>
-              <select id="progress_status"
-                      name="progress_status">
-                <option value="Planned">Planned</option>
-                <option value="In Progress">
-                  In Progress
-                </option>
-                <option value="Completed">
-                  Completed
-                </option>
-                <option value="On Hold">On Hold</option>
-              </select>
             </div>
 
             <div>
@@ -522,10 +511,6 @@
       details.textContent =
         `${item.creator} | ${item.release_year}`;
 
-      const status = document.createElement('p');
-      status.textContent =
-        `Status: ${item.progress_status}`;
-
       const buttons = document.createElement('div');
       buttons.className = 'actions';
 
@@ -540,8 +525,6 @@
         field('category').value = item.category;
         field('creator').value = item.creator;
         field('release_year').value = item.release_year;
-        field('progress_status').value =
-          item.progress_status;
         field('platform').value = item.platform ?? '';
         field('rating').value = item.rating ?? '';
         field('notes').value = item.notes ?? '';
@@ -604,7 +587,7 @@
       });
 
       buttons.append(edit, remove);
-      card.append(category, heading, details, status, buttons);
+      card.append(category, heading, details, buttons);
 
       return card;
     }
@@ -788,6 +771,9 @@
           10,
           false
         );
+
+        // No global progress status is sent here.
+        // Progress belongs to library_items.
 
         await request(
           wasEditing
